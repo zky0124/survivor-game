@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>圆圈幸存者</title>
+  <style>
+    /* 页面居中显示游戏画布，黑色背景更有氛围 */
+    body {
+      margin: 0;
+      background: #111;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      font-family: sans-serif;
+      color: #888;
+    }
+    canvas {
+      background: #1a1a2e;
+      border: 2px solid #333;
+    }
+    p { margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <!-- canvas 就是我们的"画布"，游戏的所有画面都画在这上面 -->
+  <canvas id="game" width="800" height="600"></canvas>
+  <p>WASD / 方向键移动 · 捡青色宝石升级，按 1/2/3 选强化 · 死亡后按 R 重开</p>
+
+  <!-- 引入游戏逻辑代码 -->
+  <script src="game.js"></script>
+</body>
+</html>
