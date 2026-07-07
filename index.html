@@ -2,33 +2,37 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
+  <!-- 手机浏览器按设备宽度显示、禁止双指缩放（缩放会干扰摇杆操作） -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>圆圈幸存者</title>
   <style>
-    /* 页面居中显示游戏画布，黑色背景更有氛围 */
+    /* 画布铺满整个窗口：去掉边距、禁止滚动条，游戏空间 = 整个浏览器 */
     body {
       margin: 0;
       background: #111;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      min-height: 100vh;
-      font-family: sans-serif;
-      color: #888;
+      overflow: hidden;
     }
     canvas {
+      display: block; /* 消除 canvas 默认底部的几像素空隙 */
       background: #1a1a2e;
-      border: 2px solid #333;
+      touch-action: none; /* 告诉浏览器：canvas 上的触摸全归游戏管，别拿去滚动/缩放 */
     }
-    p { margin-top: 12px; }
   </style>
 </head>
 <body>
-  <!-- canvas 就是我们的"画布"，游戏的所有画面都画在这上面 -->
-  <canvas id="game" width="800" height="600"></canvas>
-  <p>WASD / 方向键移动 · 捡青色宝石升级，按 1/2/3 选强化 · 死亡后按 R 重开</p>
+  <!-- canvas 尺寸不再写死，由 state.js 根据窗口大小动态设置 -->
+  <canvas id="game"></canvas>
 
-  <!-- 引入游戏逻辑代码 -->
-  <script src="game.js"></script>
+  <!-- 引入游戏代码：拆成了 7 个文件，顺序 = 依赖顺序，不能乱！
+       规则：state.js 声明所有数据所以排第一；中间的文件只定义函数和数据表；
+       main.js 里有真正"启动"的代码（事件监听 + 游戏循环点火）所以排最后。 -->
+  <script src="state.js"></script>   <!-- 画布 + 局外存档 + 所有会变的数据（全局状态） -->
+  <script src="audio.js"></script>   <!-- 音效合成 + 语音播报 -->
+  <script src="data.js"></script>    <!-- 策划表：敌人 / 波次 / 角色 / 商店 -->
+  <script src="weapons.js"></script> <!-- 武器 / 被动 / 进化 / 升级卡池 -->
+  <script src="spawn.js"></script>   <!-- 刷怪导演：普通怪 / 精英 / Boss / 怪潮 -->
+  <script src="ui.js"></script>      <!-- 布局函数 + 全屏界面 -->
+  <script src="main.js"></script>    <!-- update + draw + 输入 + 游戏循环 -->
+
 </body>
 </html>
