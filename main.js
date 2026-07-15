@@ -227,6 +227,21 @@ function updateParticles(dt) {
   if (flashTimer > 0) flashTimer -= dt;
 }
 
+// --- 开宝箱演出的动画（世界此时已冻结，只有它在动） ---
+function updateChestReveal(dt) {
+  chestReveal.age += dt;
+  // 金币滚动：0.9 秒内从 0 匀速滚到总额
+  const target = Math.floor(Math.min(1, chestReveal.age / 0.9) * chestReveal.coins);
+  // "叮"声限流：数字每帧都在涨，但音效最快 0.06 秒一声——
+  // 不限流的话 60 帧/秒 就是 60 声/秒，哗啦啦会变成刺耳的蜂鸣
+  chestReveal.sfxTimer -= dt;
+  if (target > chestReveal.coinsShown && chestReveal.sfxTimer <= 0) {
+    sfx.coin();
+    chestReveal.sfxTimer = 0.06;
+  }
+  chestReveal.coinsShown = target;
+}
+
 // --- 升级判定 ---
 function checkLevelUp() {
   if (xp < xpToNext) return;
@@ -422,6 +437,22 @@ function draw() {
   ctx.font = '15px sans-serif';
   ctx.fillText(`金币 ${goldEarned}`, canvas.width - 16, 54);
 
+  // 暂停按钮（触屏点它，键盘直接按 Esc）
+  if (gameState === 'playing') {
+    const pb = pauseBtnLayout();
+    ctx.fillStyle = 'rgba(32, 35, 58, 0.8)';
+    ctx.strokeStyle = '#4a5178';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(pb.x, pb.y, pb.w, pb.h, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ccc';
+    ctx.font = '15px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(paused ? '▶' : 'Ⅱ', pb.x + pb.w / 2, pb.y + pb.h / 2 + 5);
+  }
+
   // 武器栏：每把武器一个彩色圆 + 等级数字（进化了显示 ★）
   ctx.textAlign = 'center';
   weapons.forEach((w, i) => {
@@ -505,12 +536,15 @@ function draw() {
     ctx.globalAlpha = 1;
   }
 
-  // 全屏界面：每个函数自己判断该不该画（见 ui.js），这里无脑依次调用
+  // 全屏界面：每个函数自己判断该不该画（见 ui.js），这里无脑依次调用。
+  // 顺序 = 层级：越靠后画的越在上层，开宝箱演出永远盖在最上面。
   drawUpgradeUI();
   drawEndScreen();
   drawMenuScreen();
   drawShopScreen();
   drawCharsScreen();
+  drawPauseScreen();
+  drawChestUI();
 }
 
 // ---------- 输入：记录键盘按住状态 ----------
@@ -525,7 +559,7 @@ window.addEventListener('keyup',   e => { keys[e.key.toLowerCase()] = false; });
 
 // ---------- 升级选择：A/D 移动高亮，空格确认（数字键 1/2/3 是快捷键） ----------
 window.addEventListener('keydown', e => {
-  if (!pendingUpgrades) return;
+  if (!pendingUpgrades || chestReveal) return; // 开箱演出在最上层，先让它处理
   const k = e.key.toLowerCase();
   if (k === 'a' || k === 'arrowleft') {
     // 先加长度再取余实现"向左环绕"——JS 里负数取余还是负数，不能直接 -1 % 3
@@ -548,6 +582,23 @@ window.addEventListener('keydown', e => {
 // ---------- 菜单 / 商店 / 选角 / 结算的键盘操作 ----------
 window.addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
+
+  // --- 开宝箱演出：任意确认键关闭（前 0.6 秒是保护期，防手滑瞬间跳过） ---
+  if (chestReveal) {
+    if (chestReveal.age > 0.6 && (k === ' ' || k === 'enter' || k === 'escape')) {
+      chestReveal = null;
+      sfx.confirm();
+    }
+    return;
+  }
+
+  // --- Esc：暂停并打开"战况一览"（武器/被动/属性/进化配方） ---
+  if (gameState === 'playing' && !pendingUpgrades && k === 'escape') {
+    paused = !paused;
+    sfx.tick();
+    return;
+  }
+  if (paused) return; // 暂停中屏蔽其他游戏按键，再按 Esc 恢复
 
   // --- 调试作弊键（开发者的工具，不是玩法）---
   // 15 分钟的内容没法每次改动都真玩 15 分钟来验证，
@@ -673,6 +724,17 @@ canvas.addEventListener('touchstart', e => {
     if (hit(endLayout(1))) { gameState = 'start'; sfx.tick(); }
     return;
   }
+  // 开宝箱演出：点击任意处关闭（0.6 秒保护期内不响应）
+  if (chestReveal) {
+    if (chestReveal.age > 0.6) { chestReveal = null; sfx.confirm(); }
+    return;
+  }
+  // 暂停中：点击任意处继续
+  if (paused) {
+    paused = false;
+    sfx.tick();
+    return;
+  }
   if (pendingUpgrades) {
     for (let i = 0; i < pendingUpgrades.length; i++) {
       const c = cardLayout(i);
@@ -686,7 +748,13 @@ canvas.addEventListener('touchstart', e => {
     }
     return; // 点在卡牌外不做任何事，也不激活摇杆
   }
-  // 游戏中：手指按下的位置成为摇杆底座
+  // 游戏中：先看是不是点了右上角的暂停按钮
+  if (hit(pauseBtnLayout())) {
+    paused = true;
+    sfx.tick();
+    return;
+  }
+  // 手指按下的位置成为摇杆底座
   joystick.active = true;
   joystick.baseX = t.clientX;
   joystick.baseY = t.clientY;
